@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin | Deep Web Site EG</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:Cairo,Tahoma,sans-serif;background:#05030d;color:#eef0ff;padding:20px}
+.w{max-width:1000px;margin:auto}h1{background:linear-gradient(135deg,#2f6bff,#8b3dff);-webkit-background-clip:text;background-clip:text;color:transparent}
+.c{background:#0d0a1f;border:1px solid #241d4a;border-radius:16px;padding:18px;margin-bottom:18px}
+input,select,textarea,button{font:inherit;color:inherit;background:#07050f;border:1px solid #241d4a;border-radius:10px;padding:9px 12px}
+textarea{width:100%;min-height:220px;direction:ltr;font-family:monospace}
+button{cursor:pointer;background:linear-gradient(135deg,#2f6bff,#8b3dff);border:0;font-weight:700}
+.o{border-top:1px solid #241d4a;padding:12px 0;display:grid;gap:4px}.o small{color:#9aa0c8}.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}
+#app{display:none}#e{color:#f87171}
+</style></head><body><div class="w">
+<h1>لوحة التحكم</h1>
+<div class="c" id="login"><input id="pw" type="password" placeholder="كلمة السر"> <button id="lg">دخول</button> <span id="e"></span></div>
+<div id="app">
+  <div class="c"><h3>الطلبات</h3><div id="list"></div></div>
+  <div class="c"><h3>CSS مخصص للموقع</h3><p style="color:#9aa0c8">أي كود هنا بيتطبق فوراً على الموقع كله.</p>
+    <textarea id="css" spellcheck="false" placeholder=":root{--blue:#00c8ff}"></textarea>
+    <div class="row"><button id="sv">حفظ</button><span id="sm"></span></div></div>
+</div></div>
+<script>
+const $=s=>document.querySelector(s),T={website:'موقع ويب',menu:'منيو',store:'متجر'},S={new:'جديد',in_progress:'قيد التنفيذ',done:'تم',cancelled:'ملغي'};
+const api=(u,m='GET',b)=>fetch(u,{method:m,headers:{'Content-Type':'application/json'},body:b&&JSON.stringify(b)});
+async function load(){
+  const r=await api('/api/admin/orders');if(!r.ok)return;
+  $('#login').style.display='none';$('#app').style.display='block';
+  const L=$('#list');L.textContent='';
+  (await r.json()).forEach(o=>{
+    const d=document.createElement('div');d.className='o';
+    const h=document.createElement('b');h.textContent=`#${o.id} - ${T[o.type]} - ${o.name}`;
+    const s=document.createElement('small');s.textContent=`${o.phone} | ${o.email||'-'} | ${o.created_at}`;
+    const p=document.createElement('div');p.textContent=o.details||'';
+    const row=document.createElement('div');row.className='row';
+    const sel=document.createElement('select');
+    for(const k in S){const op=new Option(S[k],k);op.selected=k===o.status;sel.add(op)}
+    sel.onchange=()=>api('/api/admin/orders/'+o.id,'PATCH',{status:sel.value});
+    const del=document.createElement('button');del.textContent='حذف';
+    del.onclick=async()=>{if(confirm('حذف الطلب؟')){await api('/api/admin/orders/'+o.id,'DELETE');load()}};
+    row.append(sel,del);d.append(h,s,p,row);L.append(d);
+  });
+  $('#css').value=(await(await api('/api/admin/css')).json()).css;
+}
+$('#lg').onclick=async()=>{const r=await api('/api/admin/login','POST',{password:$('#pw').value});r.ok?load():$('#e').textContent='كلمة السر غلط'};
+$('#sv').onclick=async()=>{await api('/api/admin/css','PUT',{css:$('#css').value});$('#sm').textContent='تم الحفظ ✓'};
+load();
+</script></body></html>
